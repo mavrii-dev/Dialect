@@ -1,0 +1,28 @@
+# Environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.Python
+
+# Secrets
+.env
+.env.local
+
+# Data / runtime artifacts
+*.db
+*.db-wal
+*.db-shm
+.dialect/
+logs/
+*.log
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
