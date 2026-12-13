@@ -92,7 +92,7 @@ Configuration is read from environment variables and a project-local `.env`. Exi
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `GROQ_API_KEY` | — | Required for real debates. |
-| `GROQ_MODEL` | `llama-3.3-70b-versatile` | Default Groq chat model. |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Default Groq chat model. |
 | `GROQ_TEMPERATURE` | `0.7` | Default sampling temperature. |
 | `GROQ_DEBATER_MODEL` | — | Optional per-agent model override. |
 | `GROQ_CRITIC_MODEL` | — | Optional per-agent model override. |
