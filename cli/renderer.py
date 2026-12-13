@@ -253,7 +253,7 @@ class Renderer:
                     on_token=panel.add_token if streaming else None,
                     on_status=panel.update_status,
                 )
-            panel.finish(result.response)
+                panel.finish(result.response)
         except KeyboardInterrupt:
             raise
         except DialectError as exc:
