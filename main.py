@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import typer
 
-from cli.interface import run_interactive
+from cli.interface import run_auto_cli, run_interactive
 from core import __version__
 
 app = typer.Typer(
@@ -28,10 +28,27 @@ def main(
         help="Show the DIALECT version and exit.",
         is_eager=True,
     ),
+    topic: str | None = typer.Option(
+        None,
+        "--topic",
+        "-t",
+        help="Run an automatic AI-vs-AI debate on this topic and exit.",
+    ),
+    rounds: int = typer.Option(
+        3,
+        "--rounds",
+        "-r",
+        min=1,
+        max=5,
+        help="Number of rounds for an automatic debate.",
+    ),
 ) -> None:
     if version:
         typer.echo(f"DIALECT {__version__}")
         raise typer.Exit()
+    if topic:
+        run_auto_cli(topic, rounds)
+        return
     run_interactive()
 
 

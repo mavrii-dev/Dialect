@@ -14,8 +14,10 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from core.auto_engine import AutoDebateResult
 from core.engine import TurnResult
 from persistence.history import DebateRecord, MessageRecord
+from schemas.auto_debate import AutoSpeech
 from schemas.common import DebateMode, DebateStatus
 from schemas.debate import DebateSession, TurnRecord
 from schemas.evaluation import DebateReport, RoundEvaluation
@@ -139,11 +141,12 @@ class Renderer:
         table = Table.grid(padding=(0, 3))
         table.add_column(justify="right", style="bold magenta", width=3)
         table.add_column(style="white")
-        table.add_row("1", "Start New Debate")
-        table.add_row("2", "Resume Previous Debate")
-        table.add_row("3", "Debate History")
-        table.add_row("4", "Settings")
-        table.add_row("5", "Exit")
+        table.add_row("1", "Auto Debate — AI vs AI, then a winner")
+        table.add_row("2", "Start New Debate — you vs DIALECT")
+        table.add_row("3", "Resume Previous Debate")
+        table.add_row("4", "Debate History")
+        table.add_row("5", "Settings")
+        table.add_row("6", "Exit")
         self.console.print(Panel(table, border_style="bright_black", box=ROUNDED, padding=(0, 2)))
 
     def mode_menu(self, current: DebateMode | None = None) -> None:
@@ -209,6 +212,107 @@ class Renderer:
 
     def opening(self, text: str) -> None:
         self.assistant_message(text, label="opening")
+
+    # -- automatic AI vs AI debate --------------------------------------
+    def auto_debate_header(self, topic: str, rounds: int) -> None:
+        grid = Table.grid(padding=(0, 2))
+        grid.add_column(style="dim", width=8)
+        grid.add_column(style="bold white")
+        grid.add_row("MOTION", topic)
+        grid.add_row("FORMAT", f"PRO vs CON · {rounds} round(s) + closing statements")
+        self.console.print(
+            Panel(
+                grid,
+                title="[bold magenta]DIALECT · AI vs AI[/bold magenta]",
+                subtitle="[dim]two model personas · one impartial judge[/dim]",
+                border_style="magenta",
+                box=ROUNDED,
+                padding=(0, 1),
+            )
+        )
+
+    def auto_speech(self, speech: AutoSpeech) -> None:
+        is_pro = speech.side == "pro"
+        color = "green" if is_pro else "red"
+        side = "PRO" if is_pro else "CON"
+        body: list[object] = [
+            Text(speech.headline, style=f"bold {color}"),
+            Markdown(speech.argument),
+        ]
+        if speech.evidence:
+            body.extend(
+                [
+                    Text(""),
+                    Text(
+                        "Evidence / mechanisms: " + "; ".join(speech.evidence),
+                        style="dim",
+                    ),
+                ]
+            )
+        if speech.concession:
+            body.extend(
+                [
+                    Text(""),
+                    Text(f"Concedes: {speech.concession}", style="yellow"),
+                ]
+            )
+        self.console.print(
+            Panel(
+                Group(*body),
+                title=f"[bold {color}]{side}[/bold {color}] · {speech.phase.upper()} · round {speech.round}",
+                border_style=color,
+                box=ROUNDED,
+                padding=(0, 1),
+            )
+        )
+
+    def auto_debate_result(self, result: AutoDebateResult) -> None:
+        for speech in result.speeches:
+            self.auto_speech(speech)
+
+        verdict = result.verdict
+        winner = {
+            "pro": "PRO wins",
+            "con": "CON wins",
+            "draw": "Draw",
+        }[verdict.winner]
+        winner_style = {"pro": "bold green", "con": "bold red", "draw": "bold yellow"}[verdict.winner]
+
+        summary = Table.grid(padding=(0, 2))
+        summary.add_column(style="dim", width=16)
+        summary.add_column()
+        summary.add_row("Winner", Text(winner, style=winner_style))
+        summary.add_row(
+            "Reasoning scores",
+            f"PRO {verdict.pro_score}/10 · CON {verdict.con_score}/10",
+        )
+        summary.add_row("Decisive factor", verdict.decisive_factor)
+        self.console.print(
+            Panel(
+                summary,
+                title="[bold magenta]Verdict[/bold magenta]",
+                border_style="magenta",
+                box=ROUNDED,
+                padding=(1, 2),
+            )
+        )
+
+        strongest = Table(box=ROUNDED, border_style="bright_black")
+        strongest.add_column("PRO's strongest argument", style="green")
+        strongest.add_column("CON's strongest argument", style="red")
+        strongest.add_row(verdict.strongest_pro, verdict.strongest_con)
+        self.console.print(strongest)
+
+        self.console.print(
+            Panel(
+                Text(verdict.rationale),
+                title="Why this side won",
+                border_style="bright_black",
+                box=ROUNDED,
+                padding=(0, 1),
+            )
+        )
+        self._section("Key clashes", verdict.key_clashes)
 
     def assistant_message(self, text: str, label: str = "resumed") -> None:
         self.console.print(

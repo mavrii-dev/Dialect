@@ -9,6 +9,7 @@ import pytest
 from config import Settings
 from core.engine import DebateEngine
 from schemas.common import DebateMode
+from schemas.auto_debate import AutoSpeech, AutoVerdict
 from schemas.debate import (
     ArgumentAnalysis,
     CounterArgument,
@@ -173,6 +174,38 @@ def debate_report(**overrides: Any) -> DebateReport:
     return DebateReport(**payload)
 
 
+def auto_speech(**overrides: Any) -> AutoSpeech:
+    payload = dict(
+        side="pro",
+        phase="opening",
+        round=1,
+        headline="Legal markets can outcompete poachers.",
+        argument=(
+            "A regulated market can redirect existing demand into legal supply and use the "
+            "revenue for protection. Prohibition has failed for decades."
+        ),
+        evidence=["Regulated wildlife markets can generate conservation fees."],
+        concession="",
+    )
+    payload.update(overrides)
+    return AutoSpeech(**payload)
+
+
+def auto_verdict(**overrides: Any) -> AutoVerdict:
+    payload = dict(
+        winner="pro",
+        pro_score=8,
+        con_score=6,
+        rationale="PRO offered the clearer mechanism and answered the enforcement objection.",
+        decisive_factor="PRO explained how revenue could be audited; CON only doubted it.",
+        strongest_pro="Legal supply can capture existing demand.",
+        strongest_con="Legal markets can become laundering channels.",
+        key_clashes=["Whether legal supply expands demand."],
+    )
+    payload.update(overrides)
+    return AutoVerdict(**payload)
+
+
 def default_responses() -> dict[type, Any]:
     return {
         TopicAnalysis: topic_analysis(),
@@ -181,6 +214,8 @@ def default_responses() -> dict[type, Any]:
         Critique: critique(),
         RoundEvaluation: round_evaluation(),
         DebateReport: debate_report(),
+        AutoSpeech: auto_speech(),
+        AutoVerdict: auto_verdict(),
     }
 
 

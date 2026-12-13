@@ -2,12 +2,16 @@
 
 **Ideas deserve a challenge.**
 
-DIALECT is a terminal-first AI debate partner. It takes a topic and your position, then argues the other side using a LangGraph pipeline: it analyzes your argument, builds counterarguments, stress-tests both sides, writes a reply, scores the reasoning, and can produce a structured final report.
+DIALECT is a terminal-first AI debate tool. It has two ways to use it:
+
+- **Automatic debate** — give it one topic, two AI personas argue PRO and CON, and a judge declares the winner with the full arguments and scores.
+- **Interactive debate** — state your own position and debate DIALECT turn by turn, with concessions, scoring, and a final report.
 
 No web app, no accounts, no frontend. Just a CLI, SQLite, and Groq.
 
 ## Features
 
+- **Topic-only AI vs AI debates** — enter a motion, watch PRO and CON argue, then get a winner, scores, strongest arguments, and key clashes.
 - **Adversarial but honest debate** — DIALECT challenges reasoning instead of manufacturing fake agreement.
 - **Five debate modes** — adversarial, Socratic, steelman, devil's advocate, and free-form.
 - **Structured argument analysis** — claims, premises, evidence quality, hidden assumptions, fallacies, steelman, and unanswered objections.
@@ -16,7 +20,7 @@ No web app, no accounts, no frontend. Just a CLI, SQLite, and Groq.
 - **Concessions and position changes** — genuine concessions are tracked and deduplicated; position changes are recorded.
 - **Resumable debates** — metadata lives in SQLite and graph state is checkpointed separately.
 - **Final reports** — `/conclude` produces a structured verdict, strongest/weakest arguments, and score summary, with a deterministic fallback if the judge model fails.
-- **No-network test suite** — 42 tests use a fake LLM client; no API calls or keys required.
+- **No-network test suite** — 49 tests use a fake LLM client; no API calls or keys required.
 
 ## Requirements
 
@@ -49,6 +53,12 @@ Then launch:
 python main.py
 ```
 
+Or run a one-shot AI-vs-AI debate directly:
+
+```bash
+python main.py --topic "Should rhino horn trade be legalised?" --rounds 3
+```
+
 You can also set or change the API key from the in-app **Settings** menu; it is written to the local `.env`.
 
 Show the version:
@@ -59,7 +69,20 @@ python main.py --version
 
 ## Usage
 
-Start a debate from the main menu, enter a topic and your position, then type arguments at the `You ›` prompt. Text that does not begin with `/` is sent to DIALECT.
+### Automatic AI vs AI debate
+
+Run `python main.py --topic "Your topic"` or choose **1 — Auto Debate** from the menu. Enter a topic and the number of rounds (1–5, default 3). DIALECT then:
+
+1. Has PRO and CON deliver opening statements.
+2. Runs rebuttal rounds where each side answers the other's strongest point.
+3. Has both sides deliver closing statements.
+4. Sends the full transcript to an impartial judge.
+
+The result shows every speech, the winner, both scores, the decisive factor, each side's strongest argument, and the key clashes.
+
+### Interactive you vs AI debate
+
+Choose **2 — Start New Debate**, enter a topic and your position, then type arguments at the `You ›` prompt. Text that does not begin with `/` is sent to DIALECT.
 
 ### Commands
 
@@ -114,6 +137,20 @@ Configuration is read from environment variables and a project-local `.env`. Exi
 
 ## How it works
 
+### Automatic debate
+
+```text
+PRO opening + CON opening
+  → rebuttal rounds (PRO then CON each round)
+  → PRO closing + CON closing
+  → impartial judge
+  → winner + scores + strongest arguments + key clashes
+```
+
+The runner is separate from the interactive engine: it needs only a topic, does not persist a session, and uses the full transcript for every later speech and for the verdict.
+
+### Interactive debate
+
 ```text
 START
   → topic_analyzer
@@ -142,8 +179,8 @@ main.py                 Typer entry point
 config.py               Environment/settings and paths
 agents/                 Topic, argument, opponent, critic, judge, summarizer, response
 graph/                  LangGraph state, nodes, routing, workflow, prompt context
-core/                   Engine, LLM client, scoring, exceptions, logging
-schemas/                Pydantic request/state/result models
+core/                   Engine, automatic debate runner, LLM client, scoring, exceptions, logging
+schemas/                Pydantic request/state/result models, including AI-vs-AI schemas
 persistence/            SQLite metadata repository and checkpoint saver
 prompts/                Debate prompts and mode instructions
 cli/                    Rich renderer, commands, menus, interactive loop

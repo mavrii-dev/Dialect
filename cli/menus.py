@@ -11,6 +11,7 @@ from rich.prompt import Prompt
 from cli.commands import select_mode
 from cli.renderer import Renderer
 from config import PROJECT_ROOT
+from core.auto_engine import AutoDebateRunner
 from core.engine import DebateEngine
 from core.exceptions import DialectError
 from schemas.common import DebateMode, DebateStatus
@@ -39,6 +40,56 @@ def _open_debate(engine: DebateEngine, renderer: Renderer, session) -> bool:
     return run_debate(engine, renderer, session)
 
 
+def run_auto_debate(engine: DebateEngine, renderer: Renderer) -> bool:
+    renderer.rule()
+    topic = _ask(renderer, "Topic for the AI debate")
+    if not topic:
+        renderer.info("Cancelled. A topic is required.")
+        return True
+    if topic.lower() in {"cancel", "back"}:
+        return True
+
+    raw_rounds = _ask(renderer, "Rounds (1-5)", default="3")
+    try:
+        rounds = int(raw_rounds)
+        if not 1 <= rounds <= 5:
+            raise ValueError
+    except ValueError:
+        renderer.warn("Rounds must be a number between 1 and 5.")
+        return True
+
+    try:
+        engine.settings.require_api_key()
+    except DialectError as exc:
+        renderer.error(str(exc), exc.hint)
+        return True
+
+    runner = AutoDebateRunner(engine.client)
+    renderer.auto_debate_header(topic, rounds)
+    try:
+        with renderer.console.status("[magenta]The AI debate is starting…[/magenta]") as status:
+            result = runner.run(
+                topic,
+                rounds=rounds,
+                on_stage=lambda message: status.update(f"[magenta]{message}…[/magenta]"),
+            )
+    except DialectError as exc:
+        renderer.error(str(exc), exc.hint)
+        return True
+    except Exception as exc:  # pragma: no cover - defensive
+        renderer.error("The automatic debate failed.", str(exc)[:240])
+        return True
+
+    renderer.auto_debate_result(result)
+    renderer.rule()
+    renderer.info("Press Enter to return to the main menu.")
+    try:
+        renderer.console.input("")
+    except (EOFError, KeyboardInterrupt):
+        pass
+    return True
+
+
 def start_new_debate(engine: DebateEngine, renderer: Renderer) -> bool:
     renderer.rule()
     topic = _ask(renderer, "Topic")
@@ -47,7 +98,6 @@ def start_new_debate(engine: DebateEngine, renderer: Renderer) -> bool:
         return True
     if topic.lower() in {"cancel", "back"}:
         return True
-
     position = _ask(renderer, "Your position")
     if not position:
         renderer.info("Cancelled. A position is required.")
@@ -223,7 +273,7 @@ def main_menu(engine: DebateEngine, renderer: Renderer) -> None:
         try:
             choice = Prompt.ask(
                 "Select",
-                choices=["1", "2", "3", "4", "5"],
+                choices=["1", "2", "3", "4", "5", "6"],
                 default="1",
                 console=renderer.console,
             )
@@ -232,12 +282,14 @@ def main_menu(engine: DebateEngine, renderer: Renderer) -> None:
             return
 
         if choice == "1":
-            keep_running = start_new_debate(engine, renderer)
+            keep_running = run_auto_debate(engine, renderer)
         elif choice == "2":
-            keep_running = resume_debate(engine, renderer)
+            keep_running = start_new_debate(engine, renderer)
         elif choice == "3":
-            keep_running = debate_history(engine, renderer)
+            keep_running = resume_debate(engine, renderer)
         elif choice == "4":
+            keep_running = debate_history(engine, renderer)
+        elif choice == "5":
             keep_running = settings_menu(engine, renderer)
         else:
             return
